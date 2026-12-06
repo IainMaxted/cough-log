@@ -40,10 +40,10 @@ h3{font-size:15px;margin:22px 0 8px;color:var(--mute);font-weight:600}
 .p-Single{background:var(--s1)}.p-Singles{background:var(--s2)}.p-Multiple{background:var(--s3)}
 .today{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:15px}
 .today b{font-size:28px;line-height:1;margin-right:2px}
-.stage{display:grid;place-items:center;padding:18px 0 8px}
-.cough{width:min(72vw,300px);aspect-ratio:1;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--acc) 70%,#fff),var(--acc) 55%,var(--acc2));color:#fff;box-shadow:0 14px 30px -10px color-mix(in srgb,var(--acc2) 70%,transparent),inset 0 -8px 18px rgba(0,0,0,.18);display:grid;place-content:center;gap:4px;text-align:center;user-select:none;-webkit-user-select:none;transition:transform .08s}
+.stage{display:grid;place-items:center;padding:10px 0 4px}
+.cough{width:min(56vw,232px);aspect-ratio:1;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--acc) 70%,#fff),var(--acc) 55%,var(--acc2));color:#fff;box-shadow:0 14px 30px -10px color-mix(in srgb,var(--acc2) 70%,transparent),inset 0 -8px 18px rgba(0,0,0,.18);display:grid;place-content:center;gap:4px;text-align:center;user-select:none;-webkit-user-select:none;transition:transform .08s}
 .cough:active{transform:scale(.96)}
-.cough .big{font-size:clamp(34px,10vw,46px);font-weight:700;line-height:1}
+.cough .big{font-size:clamp(30px,8.5vw,40px);font-weight:700;line-height:1}
 .cough .sub{font-size:15px;opacity:.92}
 .cough.live{box-shadow:0 0 0 10px color-mix(in srgb,var(--acc) 22%,transparent),0 14px 30px -10px var(--acc2),inset 0 -8px 18px rgba(0,0,0,.18)}
 @media (prefers-reduced-motion:no-preference){.cough.pulse{animation:pulse .35s ease-out}@keyframes pulse{0%{transform:scale(.94)}100%{transform:scale(1)}}}
@@ -106,6 +106,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 .med:first-of-type{border-top:0}
 .doses{display:flex;gap:6px;flex-wrap:wrap}
 .dose{min-height:44px;min-width:84px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;padding:6px 12px}
+.dose.add{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .dose.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .mgrid{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}.mgrid col.nm{width:6.2em}
 .mgrid th{font-weight:500;color:var(--mute);padding:2px 0;text-align:center}
@@ -263,8 +264,10 @@ function renderHist(){
 const activeDrugs=()=>db.drugs.filter(d=>d.active!==false);
 function medsCard(day,title,compact){
   const ds=activeDrugs();if(!ds.length)return compact?'':`<div class="card"><div class="lab">${title}</div><p class="muted small" style="margin:0">No medicines set up yet.</p></div>`;
-  const t=db.taken[day]||{},all=ds.every(d=>(t[d.id]||[]).length>=(d.times||1));
+  const t=db.taken[day]||{},fixed=ds.filter(d=>!d.prn),all=fixed.length&&fixed.every(d=>(t[d.id]||[]).length>=(d.times||1));
   return `<div class="card"><div class="lab">${title}${all?' <span class="pill" style="background:var(--ok)">All taken</span>':''}</div>${ds.map(d=>{const got=t[d.id]||[],n=d.times||1;
+    if(d.prn){const ts=got.filter(Boolean).sort((a,b)=>a-b).map(hm),nt=got.length-ts.length;
+      return `<div class="med"><div><b>${esc(d.name)}</b> <span class="muted small">${esc(d.dose)} · as needed</span><div class="small muted">${got.length?`${got.length} tablet${got.length>1?'s':''} ${day===ymd(Date.now())?'today':''}${ts.length?': '+ts.join(', '):''}${nt?(ts.length?' and ':': ')+nt+' with no time':''}`:'None taken'}</div></div><div class="doses">${got.length?`<button class="dose" data-prnundo="${esc(d.id)}" data-day="${day}" style="min-width:0">Undo</button>`:''}<button class="dose add" data-prn="${esc(d.id)}" data-day="${day}">+1 tablet</button></div></div>`}
     return `<div class="med"><div><b>${esc(d.name)}</b> <span class="muted small">${esc(d.dose)}${n>1?` · ${n} a day`:''}</span></div><div class="doses">${Array.from({length:n},(_,i)=>{const on=i<got.length,v=got[i];
       return `<button class="dose ${on?'on':''}" data-dose="${esc(d.id)}" data-i="${i}" data-day="${day}" aria-pressed="${on}">${on?'✓ '+(v?hm(v):'Taken'):(n>1?'Dose '+(i+1):'Mark taken')}</button>`}).join('')}</div></div>`}).join('')}</div>`;
 }
@@ -279,9 +282,9 @@ function renderDrugs(){
   const days=[];for(let i=13;i>=0;i--)days.push(ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()-i).getTime()));
   const y=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1).getTime());
   $('#view').innerHTML=`${medsCard(days[13],'Today')}${medsCard(y,'Yesterday')}
-  <div class="card"><h2>Last 14 days</h2><p class="muted small" style="margin-top:0">Tap a day to change how many doses you took.</p>
+  <div class="card"><h2>Last 14 days</h2><p class="muted small" style="margin-top:0">Tap a day to change how many doses you took. For as-needed medicines the number is tablets taken.</p>
   <table class="mgrid"><colgroup><col class="nm"></colgroup><thead><tr><th></th>${days.map(k=>`<th>${+k.slice(8)}</th>`).join('')}</tr></thead><tbody>
-  ${ds.map(d=>`<tr><td title="${esc(d.name)}">${esc(d.name)}</td>${days.map(k=>{const c=((db.taken[k]||{})[d.id]||[]).length,n=d.times||1;return `<td><button class="cell ${c>=n?'full':c?'part':''}" data-cell="${esc(d.id)}" data-day="${k}" aria-label="${esc(d.name)} ${k}: ${c} of ${n}">${c>=n?'✓':c?c+'/'+n:''}</button></td>`}).join('')}</tr>`).join('')}
+  ${ds.map(d=>`<tr><td title="${esc(d.name)}">${esc(d.name)}</td>${days.map(k=>{const c=((db.taken[k]||{})[d.id]||[]).length,n=d.times||1;if(d.prn)return `<td><button class="cell ${c?'full':''}" data-cell="${esc(d.id)}" data-day="${k}" aria-label="${esc(d.name)} ${k}: ${c} tablets">${c||''}</button></td>`;return `<td><button class="cell ${c>=n?'full':c?'part':''}" data-cell="${esc(d.id)}" data-day="${k}" aria-label="${esc(d.name)} ${k}: ${c} of ${n}">${c>=n?'✓':c?c+'/'+n:''}</button></td>`}).join('')}</tr>`).join('')}
   </tbody></table></div>
   <button class="btn" data-act="gomeds" style="width:100%">Change medicines and doses</button>`;
 }
@@ -296,10 +299,11 @@ function renderSet(){
   </div>
   <h3 id="meds">Medication</h3>
   <div class="card">
-    ${activeDrugs().map(d=>`<div class="drug"><div><span class="lab">Medicine</span><input type="text" data-dk="name" data-id="${esc(d.id)}" value="${esc(d.name)}"></div><div><span class="lab">Dose</span><input type="text" data-dk="dose" data-id="${esc(d.id)}" value="${esc(d.dose)}"></div><div><span class="lab">Per day</span><input type="number" min="1" max="6" data-dk="times" data-id="${esc(d.id)}" value="${d.times||1}"></div></div><div style="text-align:right;margin:-6px 0 8px"><button class="btn link" data-act="delmed" data-id="${esc(d.id)}">Remove ${esc(d.name)}</button></div>`).join('')}
-    <div class="drug"><div><span class="lab">Medicine</span><input type="text" id="nName" placeholder="e.g. Omeprazole"></div><div><span class="lab">Dose</span><input type="text" id="nDose" placeholder="e.g. 20 mg"></div><div><span class="lab">Per day</span><input type="number" id="nTimes" min="1" max="6" value="1"></div></div>
+    ${activeDrugs().map(d=>`<div class="drug"><div><span class="lab">Medicine</span><input type="text" data-dk="name" data-id="${esc(d.id)}" value="${esc(d.name)}"></div><div><span class="lab">Dose</span><input type="text" data-dk="dose" data-id="${esc(d.id)}" value="${esc(d.dose)}"></div><div><span class="lab">Per day</span>${d.prn?'<input type="text" value="–" disabled aria-label="As needed">':`<input type="number" min="1" max="6" data-dk="times" data-id="${esc(d.id)}" value="${d.times||1}">`}</div></div><div class="row" style="align-items:center;margin:-4px 0 8px"><label class="small" style="display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" data-dk="prn" data-id="${esc(d.id)}" ${d.prn?'checked':''}>As needed</label><span style="text-align:right"><button class="btn link" data-act="delmed" data-id="${esc(d.id)}" aria-label="Remove ${esc(d.name)}">Remove</button></span></div>`).join('')}
+    <div class="drug"><div><span class="lab">Medicine</span><input type="text" id="nName" placeholder="e.g. Omeprazole"></div><div><span class="lab">Dose</span><input type="text" id="nDose" placeholder="e.g. 20 mg or 500/8 mg"></div><div><span class="lab">Per day</span><input type="number" id="nTimes" min="1" max="6" value="1"></div></div>
+    <label class="small" style="display:flex;align-items:center;gap:8px;min-height:44px;margin-bottom:6px"><input type="checkbox" id="nPrn">As needed, no fixed daily dose (one tap per tablet)</label>
     <button class="btn pri" data-act="addmed" style="width:100%">Add medicine</button>
-    <p class="hint">Removing a medicine keeps its past record in exports.</p>
+    <p class="hint">For an as-needed medicine such as co-codamol, put the strength of one tablet as the dose (e.g. 500/8 mg). Removing a medicine keeps its past record in exports.</p>
   </div>
   <h3>Choices on the form</h3>
   <div class="card">
@@ -415,7 +419,7 @@ const xe=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').re
 const MCOLS=['Date','Event time','Event type','Food / drink / medication details','Approx. meal size / amount','Omeprazole dose','Time before meal? (if applicable)','Position during/after','Symptoms around event','Cough followed? (and when)','Notes'];
 function medRows(){const out=[];Object.keys(db.taken).sort().forEach(k=>{const[y,m,d]=k.split('-').map(Number),day=new Date(y,m-1,d).getTime();
   Object.entries(db.taken[k]).forEach(([id,times])=>{const dr=db.drugs.find(x=>x.id===id)||{name:'(unknown)',dose:''};
-    times.slice().sort((p,q)=>(p||0)-(q||0)).forEach(t=>{const r=[{n:serial(day),s:1},t?{n:frac(t),s:2}:{t:''},{t:'Medication'},{t:dr.name},{t:dr.dose||''},{t:/omeprazole/i.test(dr.name)?dr.dose||'':''},{t:''},{t:''},{t:''},{t:''},{t:t?'':'Time not recorded'}];out.push({sort:t||day,r})})})});
+    times.slice().sort((p,q)=>(p||0)-(q||0)).forEach(t=>{const r=[{n:serial(day),s:1},t?{n:frac(t),s:2}:{t:''},{t:'Medication'},{t:dr.name},{t:dr.dose||''},{t:/omeprazole/i.test(dr.name)?dr.dose||'':''},{t:''},{t:''},{t:''},{t:''},{t:[dr.prn?'As needed, 1 tablet':'',t?'':'Time not recorded'].filter(Boolean).join('; ')}];out.push({sort:t||day,r})})})});
   return out.sort((p,q)=>p.sort-q.sort).map(o=>o.r)}
 function sheetXML(head,rows,W){const L=i=>String.fromCharCode(65+i),NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   const cx=(c,ref)=>c.n!=null?`<c r="${ref}"${c.s?` s="${c.s}"`:''}><v>${c.n}</v></c>`:c.t?`<c r="${ref}" t="inlineStr"${c.s?` s="${c.s}"`:''}><is><t xml:space="preserve">${xe(c.t)}</t></is></c>`:'';
@@ -527,13 +531,15 @@ const backupDue=()=>(db.episodes.length||Object.keys(db.taken).length)&&(!db.las
 
 // ---------- events ----------
 document.addEventListener('click',ev=>{
-  const t=ev.target.closest('[data-tab],[data-act],[data-edit],[data-set],[data-dose],[data-cell],[data-unit],#cough');if(!t)return;
+  const t=ev.target.closest('[data-tab],[data-act],[data-edit],[data-set],[data-dose],[data-cell],[data-unit],[data-prn],[data-prnundo],#cough');if(!t)return;
   if(t.id==='cough')return tap();
   if(t.dataset.tab){view=t.dataset.tab;confirmClear=false;render();scrollTo(0,0);return}
   if(t.dataset.edit)return openForm(t.dataset.edit);
   if(t.dataset.unit){histUnit=t.dataset.unit;return renderHist()}
+  if(t.dataset.prn){const k=t.dataset.day,tt=db.taken[k]=db.taken[k]||{};(tt[t.dataset.prn]=tt[t.dataset.prn]||[]).push(k===ymd(Date.now())?Date.now():null);save();try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}render();return toast('1 tablet recorded')}
+  if(t.dataset.prnundo){const k=t.dataset.day,g=(db.taken[k]||{})[t.dataset.prnundo];if(g&&g.length){let i=g.length-1,mx=-1;g.forEach((v,j)=>{if((v||0)>=mx){mx=v||0;i=j}});g.splice(i,1);if(!g.length)delete db.taken[k][t.dataset.prnundo];if(!Object.keys(db.taken[k]).length)delete db.taken[k];save()}render();return toast('Last tablet removed')}
   if(t.dataset.dose){toggleDose(t.dataset.dose,+t.dataset.i,t.dataset.day);return render()}
-  if(t.dataset.cell){const d=db.drugs.find(x=>x.id===t.dataset.cell),k=t.dataset.day,c=((db.taken[k]||{})[d.id]||[]).length,n=d.times||1;
+  if(t.dataset.cell){const d=db.drugs.find(x=>x.id===t.dataset.cell),k=t.dataset.day,c=((db.taken[k]||{})[d.id]||[]).length,n=d.prn?7:(d.times||1);
     db.taken[k]=db.taken[k]||{};if(c>=n)delete db.taken[k][d.id];else db.taken[k][d.id]=((db.taken[k][d.id])||[]).concat([null]);if(!Object.keys(db.taken[k]).length)delete db.taken[k];save();return render()}
   if(t.dataset.set){const k=t.dataset.set,raw=t.dataset.v,v=['phlegm','severity'].includes(k)?+raw:raw,on=String(form[k])===String(v)&&k!=='pattern';
     form[k]=on?(['phlegm','severity'].includes(k)?null:''):v;
@@ -543,7 +549,7 @@ document.addEventListener('click',ev=>{
   if(a==='undo')return undoTap();
   if(a==='backup')return backup();
   if(a==='gomeds'){view='set';render();const m=$('#meds');if(m)m.scrollIntoView();return}
-  if(a==='addmed'){const nm=$('#nName').value.trim();if(!nm)return toast('Type the medicine name first');db.drugs.push({id:uid(),name:nm,dose:$('#nDose').value.trim(),times:Math.min(6,Math.max(1,parseInt($('#nTimes').value)||1)),active:true});save();renderSet();$('#meds').scrollIntoView();return toast(nm+' added')}
+  if(a==='addmed'){const nm=$('#nName').value.trim();if(!nm)return toast('Type the medicine name first');db.drugs.push({id:uid(),name:nm,dose:$('#nDose').value.trim(),times:Math.min(6,Math.max(1,parseInt($('#nTimes').value)||1)),prn:$('#nPrn').checked,active:true});save();renderSet();$('#meds').scrollIntoView();return toast(nm+' added')}
   if(a==='delmed'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Tap again to remove';return}const d=db.drugs.find(x=>x.id===t.dataset.id);if(d)d.active=false;save();renderSet();return toast('Removed')}
   if(a==='end')return endOpen(false);
   if(a==='add')return openForm(null);
@@ -560,7 +566,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('submit',ev=>{ev.preventDefault();if(ev.target.id==='ef')saveForm()});
 document.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.other&&form){const k=t.dataset.other;form[k]=t.value;document.querySelectorAll(`[data-group="${k}"] .chip`).forEach(b=>b.classList.remove('on'))}});
 document.addEventListener('change',ev=>{const t=ev.target,s=db.settings;
-  if(t.dataset.dk){const d=db.drugs.find(x=>x.id===t.dataset.id);if(d){d[t.dataset.dk]=t.dataset.dk==='times'?Math.min(6,Math.max(1,parseInt(t.value)||1)):t.value.trim();save()}}
+  if(t.dataset.dk){const d=db.drugs.find(x=>x.id===t.dataset.id);if(d&&t.dataset.dk==='prn'){d.prn=t.checked;save();renderSet();return}if(d){d[t.dataset.dk]=t.dataset.dk==='times'?Math.min(6,Math.max(1,parseInt(t.value)||1)):t.value.trim();save()}}
   if(t.id==='sGap'){s.endGapMin=Math.min(60,Math.max(1,parseInt(t.value)||DEF.endGapMin));save()}
   if(t.id==='sSing'){s.singlesGapSec=Math.min(600,Math.max(5,parseInt(t.value)||DEF.singlesGapSec));save()}
   if(['lAct','lPos','lTim'].includes(t.id)){const k={lAct:'activities',lPos:'positions',lTim:'timings'}[t.id];s[k]=t.value.split(',').map(x=>x.trim()).filter(Boolean);save();toast('List saved')}
