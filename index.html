@@ -102,11 +102,10 @@ details{margin:14px 0}summary{cursor:pointer;font-weight:600;min-height:44px;dis
 .hint{font-size:13px;color:var(--mute);margin-top:4px}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 .hide{display:none!important}
-.med{display:grid;grid-template-columns:minmax(0,1fr) 11.5em;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
-.med .mi span{display:block}
+.med{display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
 .dose{font-size:15px}
 .med:first-of-type{border-top:0}
-.doses{display:flex;gap:6px}.doses .dose{flex:1 1 0}
+.doses{display:flex;gap:8px;justify-content:flex-start}.doses .dose{flex:0 0 auto;min-width:120px}
 .dose{min-height:44px;min-width:0;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;padding:6px 12px}
 .dose.add{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .dose.on{background:var(--ok);border-color:var(--ok);color:#fff}
@@ -140,7 +139,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 <script>
 {
 const $=s=>document.querySelector(s);
-const KEY='coughlog.v1';
+const KEY='coughlog.v1',APPV='2026-12-06.8';
 const PAT=['Single','Singles','Multiple'];
 const PHL=['Dry','Slight','Some','Moderate','Significant'];
 const DEF={endGapMin:6,singlesGapSec:60,wake:false,
@@ -341,6 +340,7 @@ function renderSet(){
   </div>
   <h3>About</h3>
   <div class="card small muted">
+    <div class="row" style="align-items:center;margin-bottom:10px"><span style="flex:2">App version ${APPV}</span><button class="btn" data-act="update" style="flex:0 0 auto">Check for update</button></div>
     <p style="margin-top:0">Data never leaves this phone unless you back it up or export it. Clearing this site's data in the browser settings would delete it, which is why a weekly backup is worth having.</p>
     <p>A diary helps you and your clinician spot patterns; it cannot diagnose the cause. Seek prompt medical advice for coughing blood, significant breathlessness, chest pain or unexplained weight loss. Severe breathing difficulty needs emergency care.</p>
     <button class="btn danger" data-act="clear" style="width:100%">${confirmClear?'Tap again to delete everything':'Delete all data (episodes and medication)'}</button>
@@ -550,6 +550,7 @@ document.addEventListener('click',ev=>{
   if(a==='scrim'){if(ev.target===t){if(form)readForm();closeForm()}return}
   if(a==='undo')return undoTap();
   if(a==='backup')return backup();
+  if(a==='update'){toast('Checking…');(navigator.serviceWorker&&navigator.serviceWorker.getRegistration?navigator.serviceWorker.getRegistration():Promise.resolve(null)).then(r=>r&&r.update()).catch(()=>{}).finally(()=>setTimeout(()=>location.reload(),900));return}
   if(a==='gomeds'){view='set';render();const m=$('#meds');if(m)m.scrollIntoView();return}
   if(a==='addmed'){const nm=$('#nName').value.trim();if(!nm)return toast('Type the medicine name first');db.drugs.push({id:uid(),name:nm,dose:$('#nDose').value.trim(),times:Math.min(6,Math.max(1,parseInt($('#nTimes').value)||1)),prn:$('#nPrn').checked,active:true});save();renderSet();$('#meds').scrollIntoView();return toast(nm+' added')}
   if(a==='delmed'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Tap again to remove';return}const d=db.drugs.find(x=>x.id===t.dataset.id);if(d)d.active=false;save();renderSet();return toast('Removed')}
@@ -583,7 +584,11 @@ addEventListener('storage',e=>{if(e.key===KEY){load();if(!form)render()}});
 
 load();render();tick();wake();protect();setInterval(tick,1000);
 if(!db.open){const n=db.episodes.find(e=>!e.done&&Date.now()-e.start<36e5*3);if(n&&!form)openForm(n.id)}
-if('serviceWorker' in navigator&&location.protocol==='https:'&&!framed)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!framed){
+  const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(r=>{document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had)return;if(!form)location.reload();else toast('An update is ready. It applies next time you open the app.')});
+}
 window.__cough={db:()=>db,restore,importRows,readXLSX,toXLSX,toCSV,classify};
 }
 </script>
