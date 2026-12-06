@@ -66,6 +66,7 @@ nav svg{width:24px;height:24px}
 .ep .t{font-weight:700;font-variant-numeric:tabular-nums}
 .ep .d{font-size:14px;color:var(--mute);grid-column:2/4}
 .ep.todo{border-color:var(--acc)}
+.fig{position:relative;height:150px;margin-top:4px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .chart{display:flex;align-items:flex-end;gap:4px;height:120px;padding-top:16px}
 .col{flex:1;display:flex;flex-direction:column-reverse;height:100%;position:relative}
 .col i{display:block;width:100%}
@@ -221,22 +222,42 @@ function epRow(e){
 }
 function tally(list,key){const m={};list.forEach(e=>{const v=key(e);if(v)m[v]=(m[v]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,6)}
 function barsHTML(title,rows,total){if(!rows.length)return'';const mx=rows[0][1];return `<div class="lab small" style="margin-top:12px">${title}</div><div class="bars">${rows.map(([k,v])=>`<div class="br"><span>${esc(k)}</span><span class="tr"><i style="width:${(v/mx*100).toFixed(1)}%"></i></span><span class="n">${v}</span></div>`).join('')}</div>`}
+let charts={},histUnit='ep';
+function drawStack(svg,{cols,every,small}){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const top=16,bot=20,ch=H-top-bot,n=cols.length,slot=W/n,bw=Math.max(2,slot-Math.max(2,slot*.18));
+  const mx=Math.max(1,...cols.map(c=>PAT.reduce((s,p)=>s+c.c[p],0))),step=W<520?small:every;let o='';
+  o+=`<line x1="0" x2="${W}" y1="${top+ch+.5}" y2="${top+ch+.5}" style="stroke:var(--line)"/>`;
+  cols.forEach((c,i)=>{const x=i*slot+(slot-bw)/2;let y=top+ch,t=0;
+    PAT.forEach((p,k)=>{const v=c.c[p];if(!v)return;const h=v/mx*ch;y-=h;t+=v;o+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,h-1).toFixed(1)}" rx="2" style="fill:var(--s${k+1})"><title>${p}: ${v}</title></rect>`;
+      if(h>=15&&bw>=13)o+=`<text x="${(x+bw/2).toFixed(1)}" y="${(y+h/2+4).toFixed(1)}" text-anchor="middle" style="fill:#fff;font-size:11px;font-weight:600">${v}</text>`});
+    if(t)o+=`<text x="${(x+bw/2).toFixed(1)}" y="${(y-4).toFixed(1)}" text-anchor="middle" style="fill:var(--mute);font-size:11px">${t}</text>`;
+    if(i%step===0)o+=`<text x="${(i*slot+slot/2).toFixed(1)}" y="${H-5}" text-anchor="middle" style="fill:var(--mute);font-size:11px">${esc(c.lab)}</text>`});
+  svg.innerHTML=o;
+}
+function drawCharts(){for(const id in charts){const el=document.getElementById(id);if(el)drawStack(el,charts[id])}}
+const chartRO=new ResizeObserver(()=>drawCharts());chartRO.observe(document.body);
 function renderHist(){
   const list=sorted();
   if(!list.length){$('#view').innerHTML='<div class="card"><h2>No episodes yet</h2><p class="muted">Log a cough on the Log tab, or import your spreadsheet in Settings.</p></div>';return}
   const days=[];const now=new Date();for(let i=13;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i);days.push(d)}
   const by={};list.forEach(e=>{(by[ymd(e.start)]=by[ymd(e.start)]||[]).push(e)});
-  const cnt=days.map(d=>countBy(by[ymd(d)]||[])),tot=cnt.map(c=>c.Single+c.Singles+c.Multiple),mx=Math.max(1,...tot);
-  const since=days[0].getTime(),recent=list.filter(e=>e.start>=since);
-  const tod=e=>{const h=new Date(e.start).getHours();return h<6?'Night (0–6)':h<12?'Morning (6–12)':h<18?'Afternoon (12–18)':'Evening (18–24)'};
+  const since=days[0].getTime(),recent=list.filter(e=>e.start>=since),w=e=>histUnit==='cough'?(Number(e.qty)||1):1;
+  const blank=()=>({Single:0,Singles:0,Multiple:0});
+  const dayCols=days.map(d=>{const c=blank();(by[ymd(d)]||[]).forEach(e=>{if(c[e.pattern]!=null)c[e.pattern]+=w(e)});return{lab:String(d.getDate()),c}});
+  const hourCols=Array.from({length:24},(_,h)=>({lab:String(h),c:blank()}));recent.forEach(e=>{const c=hourCols[new Date(e.start).getHours()].c;if(c[e.pattern]!=null)c[e.pattern]+=w(e)});
+  const tot=c=>c.Single+c.Singles+c.Multiple,ht=hourCols.map(x=>tot(x.c)),pk=Math.max(...ht),pkh=ht.indexOf(pk);
+  charts={cDay:{cols:dayCols,every:1,small:2},cHour:{cols:hourCols,every:3,small:6}};
+  const unit=histUnit==='cough'?'coughs':'episodes';
   const ph=recent.filter(e=>e.phlegm!=null),avg=ph.length?(ph.reduce((s,e)=>s+Number(e.phlegm),0)/ph.length).toFixed(1):'–';
-  let html=`<div class="card"><h2>Last 14 days</h2><div class="muted small">${recent.length} episodes · average phlegm ${avg}</div>
-  <div class="chart">${cnt.map((c,i)=>`<div class="col">${tot[i]?`<span>${tot[i]}</span>`:''}${PAT.map(p=>c[p]?`<i style="height:${(c[p]/mx*100).toFixed(1)}%;background:var(--s${PAT.indexOf(p)+1})"></i>`:'').join('')}</div>`).join('')}</div>
-  <div class="axis">${days.map(d=>`<span>${d.getDate()}</span>`).join('')}</div>
-  <div class="legend">${PAT.map((p,i)=>`<span><i style="background:var(--s${i+1})"></i>${p}</span>`).join('')}</div>
-  ${barsHTML('Activity at onset',tally(recent,e=>e.activity))}${barsHTML('Position at onset',tally(recent,e=>e.position))}${barsHTML('Time of day',tally(recent,tod))}</div>`;
+  const legend=`<div class="legend">${PAT.map((p,i)=>`<span><i style="background:var(--s${i+1})"></i>${p}</span>`).join('')}</div>`;
+  let html=`<div class="card"><div class="row" style="align-items:center;justify-content:space-between"><h2 style="flex:2;margin:0">Last 14 days</h2><div class="seg" style="flex:0 0 auto;width:12em">${[['ep','Episodes'],['cough','Coughs']].map(([k,l])=>`<button class="${histUnit===k?'on':''}" data-unit="${k}" style="min-height:38px;font-size:14px">${l}</button>`).join('')}</div></div>
+  <div class="muted small">${recent.length} episodes${histUnit==='cough'?`, ${recent.reduce((s,e)=>s+w(e),0)} coughs`:''} · average phlegm ${avg}</div>
+  ${legend}<div class="fig"><svg id="cDay" role="img" aria-label="${unit} per day by type"></svg></div>
+  <div class="lab" style="margin-top:14px">Time of day</div><div class="muted small">${unit[0].toUpperCase()+unit.slice(1)} starting in each hour${pk?`, busiest ${pad(pkh)}:00–${pad((pkh+1)%24)}:00`:''}</div>
+  ${legend}<div class="fig"><svg id="cHour" role="img" aria-label="${unit} by hour of day, by type"></svg></div>
+  ${barsHTML('Activity at onset',tally(recent,e=>e.activity))}${barsHTML('Position at onset',tally(recent,e=>e.position))}</div>`;
   let cur='';for(const e of list){const k=ymd(e.start);if(k!==cur){cur=k;const c=countBy(by[k]);html+=`<div class="day"><b>${dayLabel(e.start)}</b><span class="small muted">${by[k].length} episode${by[k].length>1?'s':''} · ${PAT.filter(p=>c[p]).map(p=>c[p]+' '+p).join(', ')}</span></div>`}html+=epRow(e)}
-  $('#view').innerHTML=html;
+  $('#view').innerHTML=html;drawCharts();
 }
 const activeDrugs=()=>db.drugs.filter(d=>d.active!==false);
 function medsCard(day,title,compact){
@@ -475,10 +496,11 @@ const stamp=()=>ymd(Date.now());
 
 // ---------- events ----------
 document.addEventListener('click',ev=>{
-  const t=ev.target.closest('[data-tab],[data-act],[data-edit],[data-set],[data-dose],[data-cell],#cough');if(!t)return;
+  const t=ev.target.closest('[data-tab],[data-act],[data-edit],[data-set],[data-dose],[data-cell],[data-unit],#cough');if(!t)return;
   if(t.id==='cough')return tap();
   if(t.dataset.tab){view=t.dataset.tab;confirmClear=false;render();scrollTo(0,0);return}
   if(t.dataset.edit)return openForm(t.dataset.edit);
+  if(t.dataset.unit){histUnit=t.dataset.unit;return renderHist()}
   if(t.dataset.dose){toggleDose(t.dataset.dose,+t.dataset.i,t.dataset.day);return render()}
   if(t.dataset.cell){const d=db.drugs.find(x=>x.id===t.dataset.cell),k=t.dataset.day,c=((db.taken[k]||{})[d.id]||[]).length,n=d.times||1;
     db.taken[k]=db.taken[k]||{};if(c>=n)delete db.taken[k][d.id];else db.taken[k][d.id]=((db.taken[k][d.id])||[]).concat([null]);if(!Object.keys(db.taken[k]).length)delete db.taken[k];save();return render()}
