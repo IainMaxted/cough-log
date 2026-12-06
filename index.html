@@ -102,10 +102,12 @@ details{margin:14px 0}summary{cursor:pointer;font-weight:600;min-height:44px;dis
 .hint{font-size:13px;color:var(--mute);margin-top:4px}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 .hide{display:none!important}
-.med{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.med{display:grid;grid-template-columns:minmax(0,1fr) 11.5em;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.med .mi span{display:block}
+.dose{font-size:15px}
 .med:first-of-type{border-top:0}
-.doses{display:flex;gap:6px;flex-wrap:wrap}
-.dose{min-height:44px;min-width:84px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;padding:6px 12px}
+.doses{display:flex;gap:6px}.doses .dose{flex:1 1 0}
+.dose{min-height:44px;min-width:0;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;padding:6px 12px}
 .dose.add{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .dose.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .mgrid{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}.mgrid col.nm{width:6.2em}
@@ -267,8 +269,8 @@ function medsCard(day,title,compact){
   const t=db.taken[day]||{},fixed=ds.filter(d=>!d.prn),all=fixed.length&&fixed.every(d=>(t[d.id]||[]).length>=(d.times||1));
   return `<div class="card"><div class="lab">${title}${all?' <span class="pill" style="background:var(--ok)">All taken</span>':''}</div>${ds.map(d=>{const got=t[d.id]||[],n=d.times||1;
     if(d.prn){const ts=got.filter(Boolean).sort((a,b)=>a-b).map(hm),nt=got.length-ts.length;
-      return `<div class="med"><div><b>${esc(d.name)}</b> <span class="muted small">${esc(d.dose)} · as needed</span><div class="small muted">${got.length?`${got.length} tablet${got.length>1?'s':''} ${day===ymd(Date.now())?'today':''}${ts.length?': '+ts.join(', '):''}${nt?(ts.length?' and ':': ')+nt+' with no time':''}`:'None taken'}</div></div><div class="doses">${got.length?`<button class="dose" data-prnundo="${esc(d.id)}" data-day="${day}" style="min-width:0">Undo</button>`:''}<button class="dose add" data-prn="${esc(d.id)}" data-day="${day}">+1 tablet</button></div></div>`}
-    return `<div class="med"><div><b>${esc(d.name)}</b> <span class="muted small">${esc(d.dose)}${n>1?` · ${n} a day`:''}</span></div><div class="doses">${Array.from({length:n},(_,i)=>{const on=i<got.length,v=got[i];
+      return `<div class="med"><div class="mi"><b>${esc(d.name)}</b> <span class="muted small">${esc(d.dose)} · as needed</span><div class="small muted">${got.length?`${got.length} tablet${got.length>1?'s':''} ${day===ymd(Date.now())?'today':''}${ts.length?': '+ts.join(', '):''}${nt?(ts.length?' and ':': ')+nt+' with no time':''}`:'None taken'}</div></div><div class="doses">${got.length?`<button class="dose" data-prnundo="${esc(d.id)}" data-day="${day}">Undo</button>`:''}<button class="dose add" data-prn="${esc(d.id)}" data-day="${day}">+1 tablet</button></div></div>`}
+    return `<div class="med"><div class="mi"><b>${esc(d.name)}</b> <span class="muted small">${esc(d.dose)}${n>1?` · ${n} a day`:''}</span></div><div class="doses">${Array.from({length:n},(_,i)=>{const on=i<got.length,v=got[i];
       return `<button class="dose ${on?'on':''}" data-dose="${esc(d.id)}" data-i="${i}" data-day="${day}" aria-pressed="${on}">${on?'✓ '+(v?hm(v):'Taken'):(n>1?'Dose '+(i+1):'Mark taken')}</button>`}).join('')}</div></div>`}).join('')}</div>`;
 }
 function toggleDose(id,i,day){
