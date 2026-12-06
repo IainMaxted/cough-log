@@ -1,5 +1,5 @@
 // Offline cache for Cough Log. Bump VERSION when any file changes.
-const VERSION = 'cough-log-2026-12-06.8';
+const VERSION = 'cough-log-2026-12-06.9';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './icon-maskable.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

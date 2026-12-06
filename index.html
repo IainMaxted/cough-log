@@ -139,7 +139,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 <script>
 {
 const $=s=>document.querySelector(s);
-const KEY='coughlog.v1',APPV='2026-12-06.8';
+const KEY='coughlog.v1',APPV='2026-12-06.9';
 const PAT=['Single','Singles','Multiple'];
 const PHL=['Dry','Slight','Some','Moderate','Significant'];
 const DEF={endGapMin:6,singlesGapSec:60,wake:false,
@@ -316,10 +316,10 @@ function renderSet(){
   <h3 id="backup">Backup</h3>
   <div class="card">
     <p class="small" style="margin-top:0">${db.lastBackup?`Last backup ${dayLabel(db.lastBackup).toLowerCase()} at ${hm(db.lastBackup)}.`:'No backup made yet.'} A backup is one file holding all your episodes, medicines and settings.</p>
-    <button class="btn pri" data-act="backup" style="width:100%">Back up now</button>
-    <p class="hint">Your phone's share menu opens: choose Google Drive, or Save to Files. To get your data back, for example on a new phone or after clearing the browser, open this app and tap Restore.</p>
+    <div class="row"><button class="btn pri" data-act="backup" data-how="download">Save backup file</button><button class="btn" data-act="backup" data-how="share">Share to Drive…</button></div>
+    <p class="hint">Save puts the file in your phone's Downloads. Share sends it to Google Drive, email or Files; Android may call it share123.txt, which is fine because Restore reads what's inside.</p>
     <label class="btn" style="display:flex;align-items:center;justify-content:center;margin-top:10px" for="rst">Restore from a backup file</label>
-    <input type="file" id="rst" accept=".txt,.json,text/plain,application/json" class="hide">
+    <input type="file" id="rst" class="hide">
     <p class="hint">Restoring adds what is missing and never deletes or overwrites what is already here.</p>
     <p class="hint">${persisted===true?'Protected storage is on: the phone will not clear this data to free up space.':persisted===false?'Protected storage is not available in this browser. Installing the app on your home screen and backing up weekly keeps your data safe.':''}</p>
   </div>
@@ -503,9 +503,9 @@ async function doImport(file){
     toast(`Imported ${res.added} episode${res.added===1?'':'s'} from ${src}${res.skipped?`, skipped ${res.skipped} already here`:''}`);render()}
   catch(err){toast('Import failed: '+err.message)}
 }
-async function saveFile(blob,name){
+async function saveFile(blob,name,how){
   const file=new File([blob],name,{type:blob.type});
-  if(/Android|iPhone|iPad/.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return true}catch(e){if(e.name==='AbortError')return false}}
+  if(how!=='download'&&(how==='share'||/Android|iPhone|iPad/.test(navigator.userAgent))&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return true}catch(e){if(e.name==='AbortError')return false}}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},5000);
   if(framed)toast('If nothing downloaded, this preview blocks downloads. Use Copy all as CSV.');
   return true;
@@ -513,10 +513,11 @@ async function saveFile(blob,name){
 const stamp=()=>ymd(Date.now());
 let persisted=null;
 async function protect(){try{if(navigator.storage&&navigator.storage.persist){persisted=await navigator.storage.persisted();if(!persisted)persisted=await navigator.storage.persist()}}catch(e){}if(view==='set')renderSet()}
-async function backup(){
+async function backup(how){
+  if(!how)how=/iPhone|iPad|iPod/.test(navigator.userAgent)?'share':'download';
   const data={app:'cough-log',kind:'backup',version:1,made:new Date().toISOString(),episodes:db.episodes,open:db.open,drugs:db.drugs,taken:db.taken,settings:db.settings};
-  const ok=await saveFile(new Blob([JSON.stringify(data)],{type:'text/plain'}),`cough-log-backup-${stamp()}.txt`);
-  if(ok){db.lastBackup=Date.now();save();toast('Backup made. Keep the file somewhere safe, such as Google Drive.');render()}
+  const ok=await saveFile(new Blob([JSON.stringify(data)],{type:'text/plain'}),`cough-log-backup-${stamp()}.txt`,how);
+  if(ok){db.lastBackup=Date.now();save();toast(how==='download'?`Saved cough-log-backup-${stamp()}.txt to your Downloads.`:'Backup shared. Any file name is fine: Restore reads the contents.');render()}
 }
 async function restore(file){
   try{const o=JSON.parse(await file.text());if(o.app!=='cough-log'||!Array.isArray(o.episodes))throw Error('That is not a Cough Log backup file.');
@@ -526,7 +527,7 @@ async function restore(file){
     for(const day in(o.taken||{})){const src=o.taken[day]||{},dst=db.taken[day]=db.taken[day]||{};for(const id in src){if(!dst[id]||dst[id].length<src[id].length)dst[id]=src[id].slice()}}
     if(o.settings){const s=db.settings;['activities','positions','timings'].forEach(k=>{(o.settings[k]||[]).forEach(v=>{if(!s[k].some(x=>x.toLowerCase()===String(v).toLowerCase()))s[k].push(v)})})}
     if(!db.open&&o.open&&o.open.taps&&o.open.taps.length&&Date.now()-last(o.open.taps)<gapMs())db.open=o.open;
-    save();toast(`Restored ${added} episode${added===1?'':'s'}${meds?` and ${meds} medicine${meds>1?'s':''}`:''}. Nothing already here was changed.`);render()}
+    save();toast(`Backup from ${o.made?longDay(Date.parse(o.made)):'unknown date'}: restored ${added} episode${added===1?'':'s'}${meds?` and ${meds} medicine${meds>1?'s':''}`:''}. Nothing already here was changed.`);render()}
   catch(err){toast('Restore failed: '+err.message)}
 }
 const backupDue=()=>(db.episodes.length||Object.keys(db.taken).length)&&(!db.lastBackup||Date.now()-db.lastBackup>7*864e5);
@@ -549,7 +550,7 @@ document.addEventListener('click',ev=>{
   const a=t.dataset.act;
   if(a==='scrim'){if(ev.target===t){if(form)readForm();closeForm()}return}
   if(a==='undo')return undoTap();
-  if(a==='backup')return backup();
+  if(a==='backup')return backup(t.dataset.how);
   if(a==='update'){toast('Checking…');(navigator.serviceWorker&&navigator.serviceWorker.getRegistration?navigator.serviceWorker.getRegistration():Promise.resolve(null)).then(r=>r&&r.update()).catch(()=>{}).finally(()=>setTimeout(()=>location.reload(),900));return}
   if(a==='gomeds'){view='set';render();const m=$('#meds');if(m)m.scrollIntoView();return}
   if(a==='addmed'){const nm=$('#nName').value.trim();if(!nm)return toast('Type the medicine name first');db.drugs.push({id:uid(),name:nm,dose:$('#nDose').value.trim(),times:Math.min(6,Math.max(1,parseInt($('#nTimes').value)||1)),prn:$('#nPrn').checked,active:true});save();renderSet();$('#meds').scrollIntoView();return toast(nm+' added')}
