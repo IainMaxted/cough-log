@@ -57,7 +57,7 @@ h3{font-size:15px;margin:22px 0 8px;color:var(--mute);font-weight:600}
 .btn.link{background:none;border:0;color:var(--mute);text-decoration:underline;font-weight:500;min-height:44px}
 .btn:focus-visible,.chip:focus-visible,.seg button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--s1);outline-offset:2px}
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav button{flex:1;max-width:186px;background:none;border:0;padding:8px 4px 10px;color:var(--mute);font-size:13px;display:grid;justify-items:center;gap:2px;min-height:56px}
+nav button{flex:1;max-width:140px;background:none;border:0;padding:8px 4px 10px;color:var(--mute);font-size:13px;display:grid;justify-items:center;gap:2px;min-height:56px}
 nav button.on{color:var(--ink);font-weight:600}
 nav svg{width:24px;height:24px}
 .day{margin:18px 0 6px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -101,6 +101,22 @@ details{margin:14px 0}summary{cursor:pointer;font-weight:600;min-height:44px;dis
 .hint{font-size:13px;color:var(--mute);margin-top:4px}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 .hide{display:none!important}
+.med{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.med:first-of-type{border-top:0}
+.doses{display:flex;gap:6px;flex-wrap:wrap}
+.dose{min-height:44px;min-width:84px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:600;padding:6px 12px}
+.dose.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.mgrid{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}.mgrid col.nm{width:6.2em}
+.mgrid th{font-weight:500;color:var(--mute);padding:2px 0;text-align:center}
+.mgrid th:first-child{text-align:left}
+.mgrid td{padding:2px 1px;text-align:center}
+.mgrid td:first-child{text-align:left;font-size:13px;padding-right:6px;max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell{width:100%;min-width:0;height:30px;border-radius:5px;border:0;background:var(--soft);font-size:11px;padding:0;color:var(--mute)}
+.cell.part{background:color-mix(in srgb,var(--ok) 40%,var(--soft));color:var(--ink)}
+.cell.full{background:var(--ok);color:#fff}
+.drug{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 4.2em;gap:6px;align-items:end;margin-bottom:10px}
+.drug input{margin-top:2px}
+.drug .lab{font-size:12px;font-weight:500;color:var(--mute);margin:0}
 </style>
 </head>
 <body>
@@ -112,6 +128,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 <nav>
   <button data-tab="log" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Log</button>
   <button data-tab="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>History</button>
+  <button data-tab="drugs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M9.2 8.1l5.6 7.8"/></svg>Drugs</button>
   <button data-tab="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button>
 </nav>
 <div id="modal"></div>
@@ -130,7 +147,7 @@ const framed=(()=>{try{return window.self!==window.top}catch(e){return true}})()
 let mem=false,db,view='log',form=null,wl=null,bip=null,confirmClear=false;
 
 function load(){let o={};try{const s=localStorage.getItem(KEY);if(s)o=JSON.parse(s)}catch(e){mem=true}
-  db={episodes:o.episodes||[],open:o.open||null,settings:Object.assign({},DEF,o.settings||{})};db.episodes.forEach(e=>{if(e.phlegm===0)e.phlegm=1})}
+  db={episodes:o.episodes||[],open:o.open||null,drugs:o.drugs||[],taken:o.taken||{},settings:Object.assign({},DEF,o.settings||{})};db.episodes.forEach(e=>{if(e.phlegm===0)e.phlegm=1})}
 function save(){if(mem)return;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){mem=true;toast('Could not save on this device');renderNote()}}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -171,7 +188,7 @@ function endOpen(auto,showForm=true){
 function tick(){if(db.open&&Date.now()-last(db.open.taps)>gapMs())endOpen(true);else if(db.open&&view==='log')liveText()}
 
 // ---------- views ----------
-function render(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===view));$('#hdate').textContent=longDay(Date.now());renderNote();({log:renderLog,hist:renderHist,set:renderSet})[view]()}
+function render(){document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===view));$('#hdate').textContent=longDay(Date.now());renderNote();({log:renderLog,hist:renderHist,drugs:renderDrugs,set:renderSet})[view]()}
 function renderNote(){$('#note').innerHTML=mem?'<div class="banner warn">This browser is not letting the app save, so entries will be lost when you close it. Use Settings › Export before closing.</div>':''}
 function countBy(list){const c={Single:0,Singles:0,Multiple:0};list.forEach(e=>{c[e.pattern]=(c[e.pattern]||0)+1});return c}
 function renderLog(){
@@ -181,6 +198,7 @@ function renderLog(){
   const n=db.open?db.open.taps.length:0;
   $('#view').innerHTML=`
   <div class="card today"><b>${today.length}</b> episode${today.length===1?'':'s'} today ${PAT.map(p=>c[p]?`<span class="pill p-${p}">${c[p]} ${p}</span>`:'').join(' ')}</div>
+  ${medsCard(ymd(Date.now()),'Medication today',true)}
   ${todo.length?`<div class="banner warn row" style="align-items:center"><span style="flex:2">${todo.length} episode${todo.length>1?'s need':' needs'} phlegm, position and activity.</span><button class="btn pri" data-act="todo" style="flex:0 0 auto">Fill in</button></div>`:''}
   <div class="stage"><button id="cough" class="cough ${n?'live':''}" aria-label="Record a cough">${n?`<span class="big">${n}</span><span class="sub">Tap again</span>`:`<span class="big">Cough</span><span class="sub">Tap each time</span>`}</button></div>
   <div class="live" id="live"></div>
@@ -220,6 +238,31 @@ function renderHist(){
   let cur='';for(const e of list){const k=ymd(e.start);if(k!==cur){cur=k;const c=countBy(by[k]);html+=`<div class="day"><b>${dayLabel(e.start)}</b><span class="small muted">${by[k].length} episode${by[k].length>1?'s':''} · ${PAT.filter(p=>c[p]).map(p=>c[p]+' '+p).join(', ')}</span></div>`}html+=epRow(e)}
   $('#view').innerHTML=html;
 }
+const activeDrugs=()=>db.drugs.filter(d=>d.active!==false);
+function medsCard(day,title,compact){
+  const ds=activeDrugs();if(!ds.length)return compact?'':`<div class="card"><div class="lab">${title}</div><p class="muted small" style="margin:0">No medicines set up yet.</p></div>`;
+  const t=db.taken[day]||{},all=ds.every(d=>(t[d.id]||[]).length>=(d.times||1));
+  return `<div class="card"><div class="lab">${title}${all?' <span class="pill" style="background:var(--ok)">All taken</span>':''}</div>${ds.map(d=>{const got=t[d.id]||[],n=d.times||1;
+    return `<div class="med"><div><b>${esc(d.name)}</b> <span class="muted small">${esc(d.dose)}${n>1?` · ${n} a day`:''}</span></div><div class="doses">${Array.from({length:n},(_,i)=>{const on=i<got.length,v=got[i];
+      return `<button class="dose ${on?'on':''}" data-dose="${esc(d.id)}" data-i="${i}" data-day="${day}" aria-pressed="${on}">${on?'✓ '+(v?hm(v):'Taken'):(n>1?'Dose '+(i+1):'Mark taken')}</button>`}).join('')}</div></div>`}).join('')}</div>`;
+}
+function toggleDose(id,i,day){
+  const t=db.taken[day]=db.taken[day]||{},got=t[id]=t[id]||[];
+  if(i<got.length)got.splice(i,1);else got.push(day===ymd(Date.now())?Date.now():null);
+  if(!got.length)delete t[id];if(!Object.keys(t).length)delete db.taken[day];save();
+}
+function renderDrugs(){
+  const ds=activeDrugs(),now=new Date();
+  if(!ds.length){$('#view').innerHTML=`<div class="card"><h2>No medicines yet</h2><p class="muted">Add each medicine you take daily, with its dose and how many times a day. Then tick it off here or on the Log screen.</p><button class="btn pri" data-act="gomeds" style="width:100%">Set up medicines</button></div>`;return}
+  const days=[];for(let i=13;i>=0;i--)days.push(ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()-i).getTime()));
+  const y=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1).getTime());
+  $('#view').innerHTML=`${medsCard(days[13],'Today')}${medsCard(y,'Yesterday')}
+  <div class="card"><h2>Last 14 days</h2><p class="muted small" style="margin-top:0">Tap a day to change how many doses you took.</p>
+  <table class="mgrid"><colgroup><col class="nm"></colgroup><thead><tr><th></th>${days.map(k=>`<th>${+k.slice(8)}</th>`).join('')}</tr></thead><tbody>
+  ${ds.map(d=>`<tr><td title="${esc(d.name)}">${esc(d.name)}</td>${days.map(k=>{const c=((db.taken[k]||{})[d.id]||[]).length,n=d.times||1;return `<td><button class="cell ${c>=n?'full':c?'part':''}" data-cell="${esc(d.id)}" data-day="${k}" aria-label="${esc(d.name)} ${k}: ${c} of ${n}">${c>=n?'✓':c?c+'/'+n:''}</button></td>`}).join('')}</tr>`).join('')}
+  </tbody></table></div>
+  <button class="btn" data-act="gomeds" style="width:100%">Change medicines and doses</button>`;
+}
 function renderSet(){
   const s=db.settings,ios=/iPhone|iPad|iPod/.test(navigator.userAgent),standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
   $('#view').innerHTML=`<div class="set">
@@ -228,6 +271,13 @@ function renderSet(){
     <div class="num"><span>End an episode after no cough for</span><span><input type="number" min="1" max="60" step="1" id="sGap" value="${s.endGapMin}"> min</span></div>
     <div class="num"><span>Count as Singles when coughs are typically at least</span><span><input type="number" min="5" max="600" step="5" id="sSing" value="${s.singlesGapSec}"> s apart</span></div>
     <p class="hint">One tap is a Single. With more taps, the typical (median) gap decides: that gap or longer is Singles, shorter is Multiple. You can always change the type on the details form.</p>
+  </div>
+  <h3 id="meds">Medication</h3>
+  <div class="card">
+    ${activeDrugs().map(d=>`<div class="drug"><div><span class="lab">Medicine</span><input type="text" data-dk="name" data-id="${esc(d.id)}" value="${esc(d.name)}"></div><div><span class="lab">Dose</span><input type="text" data-dk="dose" data-id="${esc(d.id)}" value="${esc(d.dose)}"></div><div><span class="lab">Per day</span><input type="number" min="1" max="6" data-dk="times" data-id="${esc(d.id)}" value="${d.times||1}"></div></div><div style="text-align:right;margin:-6px 0 8px"><button class="btn link" data-act="delmed" data-id="${esc(d.id)}">Remove ${esc(d.name)}</button></div>`).join('')}
+    <div class="drug"><div><span class="lab">Medicine</span><input type="text" id="nName" placeholder="e.g. Omeprazole"></div><div><span class="lab">Dose</span><input type="text" id="nDose" placeholder="e.g. 20 mg"></div><div><span class="lab">Per day</span><input type="number" id="nTimes" min="1" max="6" value="1"></div></div>
+    <button class="btn pri" data-act="addmed" style="width:100%">Add medicine</button>
+    <p class="hint">Removing a medicine keeps its past record in exports.</p>
   </div>
   <h3>Choices on the form</h3>
   <div class="card">
@@ -244,7 +294,7 @@ function renderSet(){
     <p class="hint">Reads the Cough Episodes sheet of your diary. Rows already in the app are skipped.</p>
     <div class="row" style="margin-top:10px"><button class="btn" data-act="xlsx">Export Excel</button><button class="btn" data-act="csv">Export CSV</button></div>
     <button class="btn" data-act="copy" style="width:100%;margin-top:10px">Copy all as CSV</button>
-    <p class="hint">Exports use the same columns as your diary, plus end time and the time of each tap.</p>
+    <p class="hint">Excel exports use the same columns as your diary, plus end time and the time of each tap. Medication goes on a Meals &amp; Medication sheet.</p>
   </div>
   <h3>This phone</h3>
   <div class="card">
@@ -255,7 +305,7 @@ function renderSet(){
   <div class="card small muted">
     <p style="margin-top:0">Data never leaves this phone unless you export it. Export now and then as a backup, because clearing browser data deletes it.</p>
     <p>A diary helps you and your clinician spot patterns; it cannot diagnose the cause. Seek prompt medical advice for coughing blood, significant breathlessness, chest pain or unexplained weight loss. Severe breathing difficulty needs emergency care.</p>
-    <button class="btn danger" data-act="clear" style="width:100%">${confirmClear?'Tap again to delete everything':'Delete all data'}</button>
+    <button class="btn danger" data-act="clear" style="width:100%">${confirmClear?'Tap again to delete everything':'Delete all data (episodes and medication)'}</button>
   </div></div>`;
 }
 
@@ -330,19 +380,26 @@ function cell(e,k){
 const chron=()=>db.episodes.slice().sort((a,b)=>a.start-b.start);
 function toCSV(){const q=s=>/[",\n\r]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;return[COLS.map(c=>c[0]),...chron().map(e=>COLS.map(([,k])=>{const c=cell(e,k);return c.txt??c.t??''}))].map(r=>r.map(x=>q(String(x))).join(',')).join('\r\n')+'\r\n'}
 const xe=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MCOLS=['Date','Event time','Event type','Food / drink / medication details','Approx. meal size / amount','Omeprazole dose','Time before meal? (if applicable)','Position during/after','Symptoms around event','Cough followed? (and when)','Notes'];
+function medRows(){const out=[];Object.keys(db.taken).sort().forEach(k=>{const[y,m,d]=k.split('-').map(Number),day=new Date(y,m-1,d).getTime();
+  Object.entries(db.taken[k]).forEach(([id,times])=>{const dr=db.drugs.find(x=>x.id===id)||{name:'(unknown)',dose:''};
+    times.slice().sort((p,q)=>(p||0)-(q||0)).forEach(t=>{const r=[{n:serial(day),s:1},t?{n:frac(t),s:2}:{t:''},{t:'Medication'},{t:dr.name},{t:dr.dose||''},{t:/omeprazole/i.test(dr.name)?dr.dose||'':''},{t:''},{t:''},{t:''},{t:''},{t:t?'':'Time not recorded'}];out.push({sort:t||day,r})})})});
+  return out.sort((p,q)=>p.sort-q.sort).map(o=>o.r)}
+function sheetXML(head,rows,W){const L=i=>String.fromCharCode(65+i),NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const cx=(c,ref)=>c.n!=null?`<c r="${ref}"${c.s?` s="${c.s}"`:''}><v>${c.n}</v></c>`:c.t?`<c r="${ref}" t="inlineStr"${c.s?` s="${c.s}"`:''}><is><t xml:space="preserve">${xe(c.t)}</t></is></c>`:'';
+  const all=[head.map(h=>({t:h,s:3})),...rows];
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="${NS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${all.map((r,j)=>`<row r="${j+1}">${r.map((c,i)=>cx(c,L(i)+(j+1))).join('')}</row>`).join('')}</sheetData></worksheet>`}
 function toXLSX(){
-  const L=i=>String.fromCharCode(65+i),rows=[];
-  rows.push(`<row r="1">${COLS.map((c,i)=>`<c r="${L(i)}1" t="inlineStr" s="3"><is><t>${xe(c[0])}</t></is></c>`).join('')}</row>`);
-  chron().forEach((e,j)=>{const r=j+2;rows.push(`<row r="${r}">${COLS.map(([,k],i)=>{const c=cell(e,k);if(c.n!=null)return`<c r="${L(i)}${r}"${c.s?` s="${c.s}"`:''}><v>${c.n}</v></c>`;return c.t?`<c r="${L(i)}${r}" t="inlineStr"><is><t xml:space="preserve">${xe(c.t)}</t></is></c>`:''}).join('')}</row>`)});
-  const W=[12,10,10,9,12,6,9,22,18,18,14,22,18,22,14,30,9,30,12];
-  const NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const sheets=[['Cough Episodes',sheetXML(COLS.map(c=>c[0]),chron().map(e=>COLS.map(([,k])=>{const c=cell(e,k);return c.n!=null?{n:c.n,s:c.s}:{t:c.t||''}})),[12,10,10,9,12,6,9,22,18,18,14,22,18,22,14,30,9,30,12])]];
+  const mr=medRows();if(mr.length||db.drugs.length)sheets.push(['Meals & Medication',sheetXML(MCOLS,mr,[12,10,12,26,16,14,14,14,18,18,20])]);
+  const NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   return zip([
-    ['[Content_Types].xml',H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
-    ['_rels/.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-    ['xl/workbook.xml',H+`<workbook xmlns="${NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Cough Episodes" sheetId="1" r:id="rId1"/></sheets></workbook>`],
-    ['xl/_rels/workbook.xml.rels',H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['[Content_Types].xml',H+`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ['_rels/.rels',H+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',H+`<workbook xmlns="${NS}" xmlns:r="${R}"><sheets>${sheets.map(([n],i)=>`<sheet name="${xe(n).replace('&amp;','&amp;')}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',H+`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rIdS" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
     ['xl/styles.xml',H+`<styleSheet xmlns="${NS}"><numFmts count="2"><numFmt numFmtId="164" formatCode="ddd dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="h:mm"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
-    ['xl/worksheets/sheet1.xml',H+`<worksheet xmlns="${NS}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData></worksheet>`]]);
+    ...sheets.map(([,x],i)=>[`xl/worksheets/sheet${i+1}.xml`,x])]);
 }
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
@@ -418,16 +475,22 @@ const stamp=()=>ymd(Date.now());
 
 // ---------- events ----------
 document.addEventListener('click',ev=>{
-  const t=ev.target.closest('[data-tab],[data-act],[data-edit],[data-set],#cough');if(!t)return;
+  const t=ev.target.closest('[data-tab],[data-act],[data-edit],[data-set],[data-dose],[data-cell],#cough');if(!t)return;
   if(t.id==='cough')return tap();
   if(t.dataset.tab){view=t.dataset.tab;confirmClear=false;render();scrollTo(0,0);return}
   if(t.dataset.edit)return openForm(t.dataset.edit);
+  if(t.dataset.dose){toggleDose(t.dataset.dose,+t.dataset.i,t.dataset.day);return render()}
+  if(t.dataset.cell){const d=db.drugs.find(x=>x.id===t.dataset.cell),k=t.dataset.day,c=((db.taken[k]||{})[d.id]||[]).length,n=d.times||1;
+    db.taken[k]=db.taken[k]||{};if(c>=n)delete db.taken[k][d.id];else db.taken[k][d.id]=((db.taken[k][d.id])||[]).concat([null]);if(!Object.keys(db.taken[k]).length)delete db.taken[k];save();return render()}
   if(t.dataset.set){const k=t.dataset.set,raw=t.dataset.v,v=['phlegm','severity'].includes(k)?+raw:raw,on=String(form[k])===String(v)&&k!=='pattern';
     form[k]=on?(['phlegm','severity'].includes(k)?null:''):v;
     t.parentNode.querySelectorAll('[data-set]').forEach(b=>b.classList.toggle('on',!on&&b===t));const o=document.querySelector(`[data-other="${k}"]`);if(o)o.value='';return}
   const a=t.dataset.act;
   if(a==='scrim'){if(ev.target===t){if(form)readForm();closeForm()}return}
   if(a==='undo')return undoTap();
+  if(a==='gomeds'){view='set';render();const m=$('#meds');if(m)m.scrollIntoView();return}
+  if(a==='addmed'){const nm=$('#nName').value.trim();if(!nm)return toast('Type the medicine name first');db.drugs.push({id:uid(),name:nm,dose:$('#nDose').value.trim(),times:Math.min(6,Math.max(1,parseInt($('#nTimes').value)||1)),active:true});save();renderSet();$('#meds').scrollIntoView();return toast(nm+' added')}
+  if(a==='delmed'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Tap again to remove';return}const d=db.drugs.find(x=>x.id===t.dataset.id);if(d)d.active=false;save();renderSet();return toast('Removed')}
   if(a==='end')return endOpen(false);
   if(a==='add')return openForm(null);
   if(a==='todo'){const n=db.episodes.filter(e=>!e.done).sort((x,y)=>x.start-y.start)[0];return n&&openForm(n.id)}
@@ -438,11 +501,12 @@ document.addEventListener('click',ev=>{
   if(a==='copy'){const csv=toCSV();(navigator.clipboard?navigator.clipboard.writeText(csv):Promise.reject()).then(()=>toast('Copied. Paste into a spreadsheet or email.'),()=>{$('#modal').innerHTML=`<div class="scrim" data-act="scrim"><div class="sheet"><h2>Your data as CSV</h2><p class="muted small">Select all and copy.</p><textarea style="min-height:50vh" readonly>${esc(csv)}</textarea><div class="foot"><button class="btn pri" data-act="fclose2">Close</button></div></div></div>`});return}
   if(a==='fclose2'){$('#modal').innerHTML='';return}
   if(a==='install'&&bip){bip.prompt();bip.userChoice.finally(()=>{bip=null;render()});return}
-  if(a==='clear'){if(!confirmClear){confirmClear=true;return renderSet()}db.episodes=[];db.open=null;confirmClear=false;save();toast('All data deleted');return render()}
+  if(a==='clear'){if(!confirmClear){confirmClear=true;return renderSet()}db.episodes=[];db.open=null;db.taken={};db.drugs=[];confirmClear=false;save();toast('All data deleted');return render()}
 });
 document.addEventListener('submit',ev=>{ev.preventDefault();if(ev.target.id==='ef')saveForm()});
 document.addEventListener('input',ev=>{const t=ev.target;if(t.dataset.other&&form){const k=t.dataset.other;form[k]=t.value;document.querySelectorAll(`[data-group="${k}"] .chip`).forEach(b=>b.classList.remove('on'))}});
 document.addEventListener('change',ev=>{const t=ev.target,s=db.settings;
+  if(t.dataset.dk){const d=db.drugs.find(x=>x.id===t.dataset.id);if(d){d[t.dataset.dk]=t.dataset.dk==='times'?Math.min(6,Math.max(1,parseInt(t.value)||1)):t.value.trim();save()}}
   if(t.id==='sGap'){s.endGapMin=Math.min(60,Math.max(1,parseInt(t.value)||DEF.endGapMin));save()}
   if(t.id==='sSing'){s.singlesGapSec=Math.min(600,Math.max(5,parseInt(t.value)||DEF.singlesGapSec));save()}
   if(['lAct','lPos','lTim'].includes(t.id)){const k={lAct:'activities',lPos:'positions',lTim:'timings'}[t.id];s[k]=t.value.split(',').map(x=>x.trim()).filter(Boolean);save();toast('List saved')}
