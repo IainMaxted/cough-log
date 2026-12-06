@@ -139,7 +139,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 <script>
 {
 const $=s=>document.querySelector(s);
-const KEY='coughlog.v1',APPV='2026-12-06.9';
+const KEY='coughlog.v1',APPV='2026-12-06.10';
 const PAT=['Single','Singles','Multiple'];
 const PHL=['Dry','Slight','Some','Moderate','Significant'];
 const DEF={endGapMin:6,singlesGapSec:60,wake:false,
@@ -201,13 +201,13 @@ function renderLog(){
   const n=db.open?db.open.taps.length:0;
   $('#view').innerHTML=`
   <div class="card today"><b>${today.length}</b> episode${today.length===1?'':'s'} today ${PAT.map(p=>c[p]?`<span class="pill p-${p}">${c[p]} ${p}</span>`:'').join(' ')}</div>
-  ${backupDue()&&!db.open?`<div class="banner row" style="align-items:center"><span style="flex:2">${db.lastBackup?'Your last backup was '+ago(Date.now()-db.lastBackup).replace(' ago','')+' ago.':'You have not made a backup yet.'} Save a copy to Google Drive in case this phone's data is cleared.</span><button class="btn" data-act="backup" style="flex:0 0 auto">Back up</button></div>`:''}
-  ${medsCard(ymd(Date.now()),'Medication today',true)}
   ${todo.length?`<div class="banner warn row" style="align-items:center"><span style="flex:2">${todo.length} episode${todo.length>1?'s need':' needs'} phlegm, position and activity.</span><button class="btn pri" data-act="todo" style="flex:0 0 auto">Fill in</button></div>`:''}
   <div class="stage"><button id="cough" class="cough ${n?'live':''}" aria-label="Record a cough">${n?`<span class="big">${n}</span><span class="sub">Tap again</span>`:`<span class="big">Cough</span><span class="sub">Tap each time</span>`}</button></div>
   <div class="live" id="live"></div>
   ${n?`<div class="row"><button class="btn" data-act="undo">Undo last tap</button><button class="btn pri" data-act="end">End episode</button></div>`:''}
-  <div style="text-align:center;margin-top:10px"><button class="btn link" data-act="add">Add an episode I missed</button></div>`;
+  <div style="text-align:center;margin-top:10px"><button class="btn link" data-act="add">Add an episode I missed</button></div>
+  <div style="height:8px"></div>${medsCard(ymd(Date.now()),'Medication today',true)}
+  ${backupDue()&&!db.open?`<div class="banner row" style="align-items:center"><span style="flex:2">${db.lastBackup?'Your last backup was '+ago(Date.now()-db.lastBackup).replace(' ago','')+' ago.':'You have not made a backup yet.'} Save a copy to Google Drive in case this phone's data is cleared.</span><button class="btn" data-act="backup" style="flex:0 0 auto">Back up</button></div>`:''}`;
   liveText();
 }
 function liveText(){
