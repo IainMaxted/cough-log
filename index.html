@@ -142,7 +142,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 <script>
 {
 const $=s=>document.querySelector(s);
-const KEY='coughlog.v1',APPV='2026-12-30.1';
+const KEY='coughlog.v1',APPV='2027-01-01.1';
 const PAT=['Single','Singles','Multiple'];
 const PHL=['Dry','Slight','Some','Moderate','Significant'];
 const DEF={endGapMin:6,singlesGapSec:60,wake:false,
@@ -268,22 +268,24 @@ function renderHist(){
   $('#view').innerHTML=html;drawCharts();
 }
 const activeDrugs=()=>db.drugs.filter(d=>d.active!==false);
+const isT=x=>x!==false&&x!==undefined,cnt=a=>a?a.filter(isT).length:0;
 function timesOn(d,day){if(d.schedule&&d.schedule.length){let n=d.schedule[0].times;d.schedule.forEach(x=>{if(x.from<=day)n=x.times});return n||1}return d.times||1}
 function setTimes(d,n){const today=ymd(Date.now());if(!d.schedule)d.schedule=[{from:'0000-00-00',times:d.times||1}];d.schedule=d.schedule.filter(x=>x.from<today);d.schedule.push({from:today,times:n});d.times=n}
 const doseLabel=(n,i)=>n===2?['Morning','Evening'][i]:n===3?['Morning','Midday','Evening'][i]:n>1?'Dose '+(i+1):'Mark taken';
 function medsCard(day,title,compact){
   const ds=activeDrugs();if(!ds.length)return compact?'':`<div class="card"><div class="lab">${title}</div><p class="muted small" style="margin:0">No medicines set up yet.</p></div>`;
-  const t=db.taken[day]||{},fixed=ds.filter(d=>!d.prn),all=fixed.length&&fixed.every(d=>(t[d.id]||[]).length>=timesOn(d,day));
+  const t=db.taken[day]||{},fixed=ds.filter(d=>!d.prn),all=fixed.length&&fixed.every(d=>cnt(t[d.id])>=timesOn(d,day));
   return `<div class="card"><div class="lab">${title}${all?' <span class="pill" style="background:var(--ok)">All taken</span>':''}</div>${ds.map(d=>{const got=t[d.id]||[],n=timesOn(d,day);
     if(d.prn){const ts=got.filter(Boolean).sort((a,b)=>a-b).map(hm),nt=got.length-ts.length;
       return `<div class="med"><div class="mi"><b>${esc(d.name)}</b> <span class="muted small">${esc(d.dose)} · as needed</span><div class="small muted">${got.length?`${got.length} tablet${got.length>1?'s':''} ${day===ymd(Date.now())?'today':''}${ts.length?': '+ts.join(', '):''}${nt?(ts.length?' and ':': ')+nt+' with no time':''}`:'None taken'}</div></div><div class="doses">${got.length?`<button class="dose" data-prnundo="${esc(d.id)}" data-day="${day}">Undo</button>`:''}<button class="dose add" data-prn="${esc(d.id)}" data-day="${day}">+1 tablet</button></div></div>`}
-    return `<div class="med"><div class="mi"><b>${esc(d.name)}</b> <span class="muted small">${esc(d.dose)}${n>1?` · ${n} a day`:''}</span></div><div class="doses">${Array.from({length:n},(_,i)=>{const on=i<got.length,v=got[i];
+    return `<div class="med"><div class="mi"><b>${esc(d.name)}</b> <span class="muted small">${esc(d.dose)}${n>1?` · ${n} a day`:''}</span></div><div class="doses">${Array.from({length:n},(_,i)=>{const on=isT(got[i]),v=got[i];
       return `<button class="dose ${on?'on':''}" data-dose="${esc(d.id)}" data-i="${i}" data-day="${day}" aria-pressed="${on}">${on?(n>1?'<small>'+doseLabel(n,i)+'</small>':'')+'✓ '+(v?hm(v):'Taken'):doseLabel(n,i)}</button>`}).join('')}</div></div>`}).join('')}</div>`;
 }
 function toggleDose(id,i,day){
   const t=db.taken[day]=db.taken[day]||{},got=t[id]=t[id]||[];
-  if(i<got.length)got.splice(i,1);else got.push(day===ymd(Date.now())?Date.now():null);
-  if(!got.length)delete t[id];if(!Object.keys(t).length)delete db.taken[day];save();
+  if(isT(got[i]))got[i]=false;else{while(got.length<i)got.push(false);got[i]=day===ymd(Date.now())?Date.now():null}
+  while(got.length&&!isT(got[got.length-1]))got.pop();
+  if(!cnt(got))delete t[id];if(!Object.keys(t).length)delete db.taken[day];save();
 }
 function renderDrugs(){
   const ds=activeDrugs(),now=new Date();
@@ -293,7 +295,7 @@ function renderDrugs(){
   $('#view').innerHTML=`${medsCard(days[13],'Today')}${medsCard(y,'Yesterday')}
   <div class="card"><h2>Last 14 days</h2><p class="muted small" style="margin-top:0">Tap a day to change how many doses you took. For as-needed medicines the number is tablets taken.</p>
   <table class="mgrid"><colgroup><col class="nm"></colgroup><thead><tr><th></th>${days.map(k=>`<th>${+k.slice(8)}</th>`).join('')}</tr></thead><tbody>
-  ${ds.map(d=>`<tr><td title="${esc(d.name)}">${esc(d.name)}</td>${days.map(k=>{const c=((db.taken[k]||{})[d.id]||[]).length,n=timesOn(d,k);if(d.prn)return `<td><button class="cell ${c?'full':''}" data-cell="${esc(d.id)}" data-day="${k}" aria-label="${esc(d.name)} ${k}: ${c} tablets">${c||''}</button></td>`;return `<td><button class="cell ${c>=n?'full':c?'part':''}" data-cell="${esc(d.id)}" data-day="${k}" aria-label="${esc(d.name)} ${k}: ${c} of ${n}">${c>=n?'✓':c?c+'/'+n:''}</button></td>`}).join('')}</tr>`).join('')}
+  ${ds.map(d=>`<tr><td title="${esc(d.name)}">${esc(d.name)}</td>${days.map(k=>{const c=cnt((db.taken[k]||{})[d.id]),n=timesOn(d,k);if(d.prn)return `<td><button class="cell ${c?'full':''}" data-cell="${esc(d.id)}" data-day="${k}" aria-label="${esc(d.name)} ${k}: ${c} tablets">${c||''}</button></td>`;return `<td><button class="cell ${c>=n?'full':c?'part':''}" data-cell="${esc(d.id)}" data-day="${k}" aria-label="${esc(d.name)} ${k}: ${c} of ${n}">${c>=n?'✓':c?c+'/'+n:''}</button></td>`}).join('')}</tr>`).join('')}
   </tbody></table></div>
   <button class="btn" data-act="gomeds" style="width:100%">Change medicines and doses</button>`;
 }
@@ -429,7 +431,7 @@ const xe=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').re
 const MCOLS=['Date','Event time','Event type','Food / drink / medication details','Approx. meal size / amount','Omeprazole dose','Time before meal? (if applicable)','Position during/after','Symptoms around event','Cough followed? (and when)','Notes'];
 function medRows(){const out=[];Object.keys(db.taken).sort().forEach(k=>{const[y,m,d]=k.split('-').map(Number),day=new Date(y,m-1,d).getTime();
   Object.entries(db.taken[k]).forEach(([id,times])=>{const dr=db.drugs.find(x=>x.id===id)||{name:'(unknown)',dose:''};
-    times.slice().sort((p,q)=>(p||0)-(q||0)).forEach(t=>{const r=[{n:serial(day),s:1},t?{n:frac(t),s:2}:{t:''},{t:'Medication'},{t:dr.name},{t:dr.dose||''},{t:/omeprazole/i.test(dr.name)?dr.dose||'':''},{t:''},{t:''},{t:''},{t:''},{t:[dr.prn?'As needed, 1 tablet':'',t?'':'Time not recorded'].filter(Boolean).join('; ')}];out.push({sort:t||day,r})})})});
+    const nn=dr.prn?0:(dr.id?timesOn(dr,k):1);times.map((t,i)=>({t,i})).filter(x=>isT(x.t)).sort((p,q)=>(p.t||0)-(q.t||0)).forEach(({t,i})=>{const r=[{n:serial(day),s:1},t?{n:frac(t),s:2}:{t:''},{t:'Medication'},{t:dr.name},{t:dr.dose||''},{t:/omeprazole/i.test(dr.name)?dr.dose||'':''},{t:''},{t:''},{t:''},{t:''},{t:[dr.prn?'As needed, 1 tablet':'',nn>1?doseLabel(nn,i)+' dose':'',t?'':'Time not recorded'].filter(Boolean).join('; ')}];out.push({sort:t||day,r})})})});
   return out.sort((p,q)=>p.sort-q.sort).map(o=>o.r)}
 function sheetXML(head,rows,W){const L=i=>String.fromCharCode(65+i),NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   const cx=(c,ref)=>c.n!=null?`<c r="${ref}"${c.s?` s="${c.s}"`:''}><v>${c.n}</v></c>`:c.t?`<c r="${ref}" t="inlineStr"${c.s?` s="${c.s}"`:''}><is><t xml:space="preserve">${xe(c.t)}</t></is></c>`:'';
@@ -532,7 +534,7 @@ async function restore(file){
     const ids=new Set(db.episodes.map(e=>e.id)),mins=new Set(db.episodes.map(e=>e.start-e.start%6e4));let added=0;
     o.episodes.forEach(e=>{if(!e||typeof e.start!=='number')return;if(ids.has(e.id)||mins.has(e.start-e.start%6e4))return;ids.add(e.id);mins.add(e.start-e.start%6e4);db.episodes.push(e);added++});
     let meds=0;(o.drugs||[]).forEach(d=>{if(d&&d.id&&!db.drugs.some(x=>x.id===d.id)){db.drugs.push(d);meds++}});
-    for(const day in(o.taken||{})){const src=o.taken[day]||{},dst=db.taken[day]=db.taken[day]||{};for(const id in src){if(!dst[id]||dst[id].length<src[id].length)dst[id]=src[id].slice()}}
+    for(const day in(o.taken||{})){const src=o.taken[day]||{},dst=db.taken[day]=db.taken[day]||{};for(const id in src){if(cnt(dst[id])<cnt(src[id]))dst[id]=src[id].slice()}}
     if(o.settings){const s=db.settings;['activities','positions','timings'].forEach(k=>{(o.settings[k]||[]).forEach(v=>{if(!s[k].some(x=>x.toLowerCase()===String(v).toLowerCase()))s[k].push(v)})})}
     if(!db.open&&o.open&&o.open.taps&&o.open.taps.length&&Date.now()-last(o.open.taps)<gapMs())db.open=o.open;
     save();toast(`Backup from ${o.made?longDay(Date.parse(o.made)):'unknown date'}: restored ${added} episode${added===1?'':'s'}${meds?` and ${meds} medicine${meds>1?'s':''}`:''}. Nothing already here was changed.`);render()}
@@ -550,8 +552,8 @@ document.addEventListener('click',ev=>{
   if(t.dataset.prn){const k=t.dataset.day,tt=db.taken[k]=db.taken[k]||{};(tt[t.dataset.prn]=tt[t.dataset.prn]||[]).push(k===ymd(Date.now())?Date.now():null);save();try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}render();return toast('1 tablet recorded')}
   if(t.dataset.prnundo){const k=t.dataset.day,g=(db.taken[k]||{})[t.dataset.prnundo];if(g&&g.length){let i=g.length-1,mx=-1;g.forEach((v,j)=>{if((v||0)>=mx){mx=v||0;i=j}});g.splice(i,1);if(!g.length)delete db.taken[k][t.dataset.prnundo];if(!Object.keys(db.taken[k]).length)delete db.taken[k];save()}render();return toast('Last tablet removed')}
   if(t.dataset.dose){toggleDose(t.dataset.dose,+t.dataset.i,t.dataset.day);return render()}
-  if(t.dataset.cell){const d=db.drugs.find(x=>x.id===t.dataset.cell),k=t.dataset.day,c=((db.taken[k]||{})[d.id]||[]).length,n=d.prn?7:timesOn(d,k);
-    db.taken[k]=db.taken[k]||{};if(c>=n)delete db.taken[k][d.id];else db.taken[k][d.id]=((db.taken[k][d.id])||[]).concat([null]);if(!Object.keys(db.taken[k]).length)delete db.taken[k];save();return render()}
+  if(t.dataset.cell){const d=db.drugs.find(x=>x.id===t.dataset.cell),k=t.dataset.day,c=cnt((db.taken[k]||{})[d.id]),n=d.prn?7:timesOn(d,k);
+    db.taken[k]=db.taken[k]||{};if(c>=n)delete db.taken[k][d.id];else{const g=db.taken[k][d.id]=db.taken[k][d.id]||[];const e=g.findIndex(x=>!isT(x));if(e>=0)g[e]=null;else g.push(null)}if(!Object.keys(db.taken[k]).length)delete db.taken[k];save();return render()}
   if(t.dataset.set){const k=t.dataset.set,raw=t.dataset.v,v=['phlegm','severity'].includes(k)?+raw:raw,on=String(form[k])===String(v)&&k!=='pattern';
     form[k]=on?(['phlegm','severity'].includes(k)?null:''):v;
     t.parentNode.querySelectorAll('[data-set]').forEach(b=>b.classList.toggle('on',!on&&b===t));const o=document.querySelector(`[data-other="${k}"]`);if(o)o.value='';return}
