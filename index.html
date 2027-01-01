@@ -142,7 +142,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 <script>
 {
 const $=s=>document.querySelector(s);
-const KEY='coughlog.v1',APPV='2027-01-01.1';
+const KEY='coughlog.v1',APPV='2027-01-01.2';
 const PAT=['Single','Singles','Multiple'];
 const PHL=['Dry','Slight','Some','Moderate','Significant'];
 const DEF={endGapMin:6,singlesGapSec:60,wake:false,
@@ -281,6 +281,11 @@ function medsCard(day,title,compact){
     return `<div class="med"><div class="mi"><b>${esc(d.name)}</b> <span class="muted small">${esc(d.dose)}${n>1?` · ${n} a day`:''}</span></div><div class="doses">${Array.from({length:n},(_,i)=>{const on=isT(got[i]),v=got[i];
       return `<button class="dose ${on?'on':''}" data-dose="${esc(d.id)}" data-i="${i}" data-day="${day}" aria-pressed="${on}">${on?(n>1?'<small>'+doseLabel(n,i)+'</small>':'')+'✓ '+(v?hm(v):'Taken'):doseLabel(n,i)}</button>`}).join('')}</div></div>`}).join('')}</div>`;
 }
+let dsheet=null;
+function doseSheet(id,i,day){const d=db.drugs.find(x=>x.id===id),n=timesOn(d,day),v=db.taken[day][id][i];dsheet={id,i,day};
+  $('#modal').innerHTML=`<div class="scrim" data-act="fclose2s"><div class="sheet" role="dialog" aria-modal="true" aria-label="Edit dose"><h2>${esc(d.name)}${n>1?' · '+doseLabel(n,i):''}</h2><div class="muted small">${longDay(new Date(day+'T12:00').getTime())}</div>
+  <div class="fld"><label for="dTime">Time taken</label><input type="time" id="dTime" value="${v?hm(v):''}" style="width:100%;font-size:18px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;margin-top:6px"></div>
+  <div class="foot"><button class="btn danger" data-act="duntick">Not taken</button><button class="btn" data-act="fclose2">Cancel</button><button class="btn pri" data-act="dsave">Save</button></div></div></div>`;}
 function toggleDose(id,i,day){
   const t=db.taken[day]=db.taken[day]||{},got=t[id]=t[id]||[];
   if(isT(got[i]))got[i]=false;else{while(got.length<i)got.push(false);got[i]=day===ymd(Date.now())?Date.now():null}
@@ -551,13 +556,14 @@ document.addEventListener('click',ev=>{
   if(t.dataset.unit){histUnit=t.dataset.unit;return renderHist()}
   if(t.dataset.prn){const k=t.dataset.day,tt=db.taken[k]=db.taken[k]||{};(tt[t.dataset.prn]=tt[t.dataset.prn]||[]).push(k===ymd(Date.now())?Date.now():null);save();try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}render();return toast('1 tablet recorded')}
   if(t.dataset.prnundo){const k=t.dataset.day,g=(db.taken[k]||{})[t.dataset.prnundo];if(g&&g.length){let i=g.length-1,mx=-1;g.forEach((v,j)=>{if((v||0)>=mx){mx=v||0;i=j}});g.splice(i,1);if(!g.length)delete db.taken[k][t.dataset.prnundo];if(!Object.keys(db.taken[k]).length)delete db.taken[k];save()}render();return toast('Last tablet removed')}
-  if(t.dataset.dose){toggleDose(t.dataset.dose,+t.dataset.i,t.dataset.day);return render()}
+  if(t.dataset.dose){const id=t.dataset.dose,i=+t.dataset.i,k=t.dataset.day,g=(db.taken[k]||{})[id]||[];if(isT(g[i]))return doseSheet(id,i,k);toggleDose(id,i,k);return render()}
   if(t.dataset.cell){const d=db.drugs.find(x=>x.id===t.dataset.cell),k=t.dataset.day,c=cnt((db.taken[k]||{})[d.id]),n=d.prn?7:timesOn(d,k);
     db.taken[k]=db.taken[k]||{};if(c>=n)delete db.taken[k][d.id];else{const g=db.taken[k][d.id]=db.taken[k][d.id]||[];const e=g.findIndex(x=>!isT(x));if(e>=0)g[e]=null;else g.push(null)}if(!Object.keys(db.taken[k]).length)delete db.taken[k];save();return render()}
   if(t.dataset.set){const k=t.dataset.set,raw=t.dataset.v,v=['phlegm','severity'].includes(k)?+raw:raw,on=String(form[k])===String(v)&&k!=='pattern';
     form[k]=on?(['phlegm','severity'].includes(k)?null:''):v;
     t.parentNode.querySelectorAll('[data-set]').forEach(b=>b.classList.toggle('on',!on&&b===t));const o=document.querySelector(`[data-other="${k}"]`);if(o)o.value='';return}
   const a=t.dataset.act;
+  if(a==='fclose2s'){if(ev.target===t)$('#modal').innerHTML='';return}
   if(a==='scrim'){if(ev.target===t){if(form)readForm();closeForm()}return}
   if(a==='undo')return undoTap();
   if(a==='backup')return backup(t.dataset.how);
@@ -574,6 +580,10 @@ document.addEventListener('click',ev=>{
   if(a==='xlsx')return saveFile(toXLSX(),`cough-log-${stamp()}.xlsx`);
   if(a==='copy'){const csv=toCSV();(navigator.clipboard?navigator.clipboard.writeText(csv):Promise.reject()).then(()=>toast('Copied. Paste into a spreadsheet or email.'),()=>{$('#modal').innerHTML=`<div class="scrim" data-act="scrim"><div class="sheet"><h2>Your data as CSV</h2><p class="muted small">Select all and copy.</p><textarea style="min-height:50vh" readonly>${esc(csv)}</textarea><div class="foot"><button class="btn pri" data-act="fclose2">Close</button></div></div></div>`});return}
   if(a==='fclose2'){$('#modal').innerHTML='';return}
+  if(a==='dsave'||a==='duntick'){const{id,i,day}=dsheet,g=((db.taken[day]||{})[id])||[];
+    if(a==='duntick'){if(isT(g[i]))toggleDose(id,i,day)}
+    else{const m=($('#dTime').value||'').match(/^(\d{1,2}):(\d{2})/),[y,mo,dd]=day.split('-').map(Number);if(isT(g[i]))g[i]=m?new Date(y,mo-1,dd,+m[1],+m[2]).getTime():null;save()}
+    $('#modal').innerHTML='';render();return toast(a==='dsave'?'Time updated':'Dose unticked')}
   if(a==='install'&&bip){bip.prompt();bip.userChoice.finally(()=>{bip=null;render()});return}
   if(a==='clear'){if(!confirmClear){confirmClear=true;return renderSet()}db.episodes=[];db.open=null;db.taken={};db.drugs=[];confirmClear=false;save();toast('All data deleted');return render()}
 });
