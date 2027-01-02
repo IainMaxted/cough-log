@@ -105,6 +105,8 @@ details{margin:14px 0}summary{cursor:pointer;font-weight:600;min-height:44px;dis
 .hint{font-size:13px;color:var(--mute);margin-top:4px}
 input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 .hide{display:none!important}
+.hhmm{display:flex;align-items:center;gap:6px;margin-top:6px}.hm1{display:flex;align-items:center;gap:4px}.hm1 .btn{width:44px;padding:0;font-size:22px}
+.hm1 input{width:3.2em;text-align:center;font-size:24px;font-weight:600;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 4px}.colon{font-size:24px}
 .med{display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
 .dose{font-size:15px}
 .med:first-of-type{border-top:0}
@@ -142,7 +144,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--ink)}
 <script>
 {
 const $=s=>document.querySelector(s);
-const KEY='coughlog.v1',APPV='2027-01-01.2';
+const KEY='coughlog.v1',APPV='2027-01-02.1';
 const PAT=['Single','Singles','Multiple'];
 const PHL=['Dry','Slight','Some','Moderate','Significant'];
 const DEF={endGapMin:6,singlesGapSec:60,wake:false,
@@ -284,7 +286,7 @@ function medsCard(day,title,compact){
 let dsheet=null;
 function doseSheet(id,i,day){const d=db.drugs.find(x=>x.id===id),n=timesOn(d,day),v=db.taken[day][id][i];dsheet={id,i,day};
   $('#modal').innerHTML=`<div class="scrim" data-act="fclose2s"><div class="sheet" role="dialog" aria-modal="true" aria-label="Edit dose"><h2>${esc(d.name)}${n>1?' · '+doseLabel(n,i):''}</h2><div class="muted small">${longDay(new Date(day+'T12:00').getTime())}</div>
-  <div class="fld"><label for="dTime">Time taken</label><input type="time" id="dTime" value="${v?hm(v):''}" style="width:100%;font-size:18px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 12px;margin-top:6px"></div>
+  <div class="fld"><span class="lab">Time taken (24-hour)</span><div class="hhmm">${['h','m'].map(k=>`<div class="hm1"><button type="button" class="btn" data-act="tstep" data-k="${k}" data-d="-1" aria-label="${k==='h'?'Hour':'Minute'} down">−</button><input type="text" inputmode="numeric" maxlength="2" id="dT${k}" aria-label="${k==='h'?'Hours':'Minutes'}" value="${v?pad(k==='h'?new Date(v).getHours():new Date(v).getMinutes()):''}" placeholder="${k==='h'?'hh':'mm'}"><button type="button" class="btn" data-act="tstep" data-k="${k}" data-d="1" aria-label="${k==='h'?'Hour':'Minute'} up">+</button></div>`).join('<b class="colon">:</b>')}</div></div>
   <div class="foot"><button class="btn danger" data-act="duntick">Not taken</button><button class="btn" data-act="fclose2">Cancel</button><button class="btn pri" data-act="dsave">Save</button></div></div></div>`;}
 function toggleDose(id,i,day){
   const t=db.taken[day]=db.taken[day]||{},got=t[id]=t[id]||[];
@@ -580,9 +582,10 @@ document.addEventListener('click',ev=>{
   if(a==='xlsx')return saveFile(toXLSX(),`cough-log-${stamp()}.xlsx`);
   if(a==='copy'){const csv=toCSV();(navigator.clipboard?navigator.clipboard.writeText(csv):Promise.reject()).then(()=>toast('Copied. Paste into a spreadsheet or email.'),()=>{$('#modal').innerHTML=`<div class="scrim" data-act="scrim"><div class="sheet"><h2>Your data as CSV</h2><p class="muted small">Select all and copy.</p><textarea style="min-height:50vh" readonly>${esc(csv)}</textarea><div class="foot"><button class="btn pri" data-act="fclose2">Close</button></div></div></div>`});return}
   if(a==='fclose2'){$('#modal').innerHTML='';return}
+  if(a==='tstep'){const k=t.dataset.k,el=$('#dT'+k),mx=k==='h'?24:60,st=k==='h'?1:5;let v=parseInt(el.value);if(isNaN(v))v=k==='h'?new Date().getHours():0;v=k==='m'?Math.round(v/st)*st:v;v=((v+(+t.dataset.d)*st)%mx+mx)%mx;el.value=pad(v);return}
   if(a==='dsave'||a==='duntick'){const{id,i,day}=dsheet,g=((db.taken[day]||{})[id])||[];
     if(a==='duntick'){if(isT(g[i]))toggleDose(id,i,day)}
-    else{const m=($('#dTime').value||'').match(/^(\d{1,2}):(\d{2})/),[y,mo,dd]=day.split('-').map(Number);if(isT(g[i]))g[i]=m?new Date(y,mo-1,dd,+m[1],+m[2]).getTime():null;save()}
+    else{const hv=$('#dTh').value.trim(),mv=$('#dTm').value.trim(),h=parseInt(hv),mi=mv===''?0:parseInt(mv),[y,mo,dd]=day.split('-').map(Number);if(hv!==''&&(isNaN(h)||h<0||h>23||isNaN(mi)||mi<0||mi>59))return toast('Use hours 0–23 and minutes 0–59');if(isT(g[i]))g[i]=hv===''?null:new Date(y,mo-1,dd,h,mi).getTime();save()}
     $('#modal').innerHTML='';render();return toast(a==='dsave'?'Time updated':'Dose unticked')}
   if(a==='install'&&bip){bip.prompt();bip.userChoice.finally(()=>{bip=null;render()});return}
   if(a==='clear'){if(!confirmClear){confirmClear=true;return renderSet()}db.episodes=[];db.open=null;db.taken={};db.drugs=[];confirmClear=false;save();toast('All data deleted');return render()}
